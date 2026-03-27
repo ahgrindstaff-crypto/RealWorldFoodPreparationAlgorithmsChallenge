@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algorithm Master Challenge</title>
+    <style>
+        :root {
+            --primary: #2b6cb0;
+            --secondary: #718096;
+            --success: #2f855a;
+            --error: #c53030;
+            --bg: #f8fafc;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        .container { max-width: 800px; width: 100%; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2d3748; margin: 0 0 10px 0; }
+        
+        .stats-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 15px; background: #edf2f7; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .timer { font-family: 'Courier New', monospace; font-size: 1.5rem; font-weight: bold; color: #2d3748; background: white; padding: 5px 15px; border-radius: 5px; border: 1px solid #cbd5e0; }
+        
+        .progress-bar { display: flex; gap: 10px; }
+        .step-indicator { width: 35px; height: 12px; border-radius: 6px; background: #cbd5e0; }
+        .step-indicator.active { background: var(--primary); border: 2px solid #2a4365; }
+        .step-indicator.complete { background: var(--success); }
+
+        #step-list { border: 2px solid #cbd5e0; border-radius: 8px; padding: 10px; background: #f1f5f9; min-height: 150px; }
+        
+        .draggable-step { 
+            background: white; border: 2px solid #e2e8f0; padding: 12px 15px; margin: 8px 0; 
+            border-radius: 8px; cursor: grab; font-size: 1rem; line-height: 1.4;
+            display: flex; align-items: center; transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            user-select: none;
+        }
+        .draggable-step:active { cursor: grabbing; transform: scale(1.02); box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-color: var(--primary); }
+        .draggable-step::before { content: "⋮⋮"; margin-right: 15px; color: #a0aec0; font-weight: bold; font-size: 1.2rem; }
+        .dragging { opacity: 0.5; background: #ebf8ff; }
+
+        .controls { margin-top: 25px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .btn-group { display: flex; gap: 12px; }
+        button { padding: 12px 35px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        #check-btn { background: var(--primary); }
+        #check-btn:hover { background: #2c5282; transform: translateY(-1px); }
+        #reset-btn { background: var(--secondary); }
+        #next-btn { background: var(--success); display: none; }
+        #play-again-btn { background: var(--primary); display: none; }
+        
+        #message { font-weight: bold; height: 35px; text-align: center; font-size: 1.1rem; }
+        .final-score { font-size: 1.6rem; color: var(--success); text-align: center; padding: 20px; line-height: 1.8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 id="algo-title">Algorithm Challenge</h1>
+    
+    <div class="stats-bar">
+        <div class="progress-bar">
+            <div id="ind-0" class="step-indicator active"></div>
+            <div id="ind-1" class="step-indicator"></div>
+            <div id="ind-2" class="step-indicator"></div>
+        </div>
+        <div class="timer" id="timer-display">00:00</div>
+    </div>
+
+    <div id="step-list"></div>
+
+    <div class="controls">
+        <div id="message"></div>
+        <div class="btn-group" id="main-btns">
+            <button id="reset-btn" onclick="render()">Reset Current</button>
+            <button id="check-btn" onclick="validate()">Check Order</button>
+        </div>
+        <button id="next-btn" onclick="goToNext()">Next Algorithm &rarr;</button>
+        <button id="play-again-btn" onclick="fullReset()">Restart Whole Game</button>
+    </div>
+</div>
+
+<script>
+    const levels = [
+        {
+            title: "Peanut Butter & Jelly Sandwich",
+            steps: [
+                "Gather two pieces of bread, a butter knife, a spoon, peanut butter and jelly/jam",
+                "Using the butter knife spread enough peanut butter on one side of one piece of bread.",
+                "Using the spoon spread the jelly/jam on one side of the other piece of bread.",
+                "Place the two pieces of bread together, peanut butter side to jelly/jam side.",
+                "Your sandwich is complete.",
+                "Put your materials back where you got them."
+            ]
+        },
+        {
+            title: "Eating Cereal from a Cereal Bowl",
+            steps: [
+                "Gather your cereal, cereal bowl, spoon, and milk",
+                "Pour a cup of cereal into the bowl.",
+                "Add a half-a-cup of milk on top of the cereal.",
+                "Put the cereal and milk away.",
+                "Use the spoon to eat the cereal.",
+                "Rinse and clean your bowl and spoon, or put in dishwasher"
+            ]
+        },
+        {
+            title: "Microwave Popcorn",
+            steps: [
+                "Get a sealed bag of microwave popcorn",
+                "Remove the plastic wrapper from the bag of microwave popcorn",
+                "Place unfolded bag “This Side Up” inside the microwave",
+                "Do not use “Popcorn Button”",
+                "Set time to 1 minute 45 seconds and press start",
+                "Do not leave microwave unattended",
+                "Listen carefully and stop microwave when popping slows to 1-2 seconds between pops",
+                "Carefully remove the popped bag of popcorn avoiding steam exiting from the end of the bag.",
+                "Allow to cool for one minute",
+                "Carefully open the bag (avoiding steam) by pulling identified (with arrows) corners opposite of each other.",
+                "Pour popped corn into a bowl, or eat directly from the bag.",
+                "Clean any materials used in popping the popcorn (bowl if used)",
+                "Throw the empty popcorn bag in the proper trash receptacle (trash can)."
+            ]
+        }
+    ];
+
+    let currentLvl = 0;
+    let startTime;
+    let timerInterval;
+
+    function startTimer() {
+        if(timerInterval) clearInterval(timerInterval);
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    function updateTimer() {
+        const delta = Date.now() - startTime;
+        const seconds = Math.floor(delta / 1000);
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        document.getElementById('timer-display').innerText = 
+            `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function render() {
+        const list = document.getElementById('step-list');
+        const levelData = levels[currentLvl];
+        document.getElementById('algo-title').innerText = levelData.title;
+        document.getElementById('message').innerText = "";
+        document.getElementById('next-btn').style.display = "none";
+        document.getElementById('main-btns').style.display = "flex";
+        list.innerHTML = "";
+
+        let shuffled = [...levelData.steps].sort(() => Math.random() - 0.5);
+
+        shuffled.forEach(text => {
+            const div = document.createElement('div');
+            div.className = 'draggable-step';
+            div.draggable = true;
+            div.innerText = text;
+            
+            div.addEventListener('dragstart', () => div.classList.add('dragging'));
+            div.addEventListener('dragend', () => div.classList.remove('dragging'));
+            
+            list.appendChild(div);
+        });
+
+        list.addEventListener('dragover', e => {
+            e.preventDefault();
+            const draggingItem = document.querySelector('.dragging');
+            const afterElement = getDragAfterElement(list, e.clientY);
+            if (afterElement == null) {
+                list.appendChild(draggingItem);
+            } else {
+                list.insertBefore(draggingItem, afterElement);
+            }
+        });
+    }
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('.draggable-step:not(.dragging)')];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    function validate() {
+        const userSteps = Array.from(document.querySelectorAll('.draggable-step')).map(d => d.innerText.trim());
+        const masterSteps = levels[currentLvl].steps.map(s => s.trim());
+        const msg = document.getElementById('message');
+
+        if (JSON.stringify(userSteps) === JSON.stringify(masterSteps)) {
+            msg.innerText = "Algorithm Verified!";
+            msg.style.color = "var(--success)";
+            document.getElementById(`ind-${currentLvl}`).classList.add('complete');
+            document.getElementById('main-btns').style.display = "none";
+            
+            if (currentLvl < levels.length - 1) {
+                document.getElementById('next-btn').style.display = "block";
+            } else {
+                clearInterval(timerInterval);
+                const finalTime = document.getElementById('timer-display').innerText;
+                document.getElementById('step-list').innerHTML = `<div class="final-score">🏆 Algorithm Expert!<br>Your Final Time: ${finalTime}</div>`;
+                msg.innerText = "Sequence Complete!";
+                document.getElementById('play-again-btn').style.display = "block";
+            }
+        } else {
+            msg.innerText = "Order Incorrect. Keep moving the steps!";
+            msg.style.color = "var(--error)";
+        }
+    }
+
+    function goToNext() {
+        currentLvl++;
+        document.getElementById(`ind-${currentLvl}`).classList.add('active');
+        render();
+    }
+
+    function fullReset() {
+        currentLvl = 0;
+        document.querySelectorAll('.step-indicator').forEach(ind => ind.className = 'step-indicator');
+        document.getElementById('ind-0').classList.add('active');
+        document.getElementById('play-again-btn').style.display = "none";
+        render();
+        startTimer();
+    }
+
+    render();
+    startTimer();
+</script>
+</body>
+</html>
